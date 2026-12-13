@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>プロ野球選手育成シミュレーション</title>
+<style>
+:root{--bg:#101827;--panel:#1b2940;--panel2:#243650;--line:#3a506d;--txt:#eef4ff;--muted:#a9bad0;--gold:#f4c86a;--green:#70d6a1;--blue:#76b9ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0b1422,#15263b);color:var(--txt);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif}
+header{padding:20px max(16px,calc((100% - 1100px)/2));background:#0a1220;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(20px,4vw,28px);margin:0}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+main{max-width:1100px;margin:22px auto;padding:0 16px 40px}.top{display:grid;grid-template-columns:1.3fr .7fr;gap:14px}
+.panel{background:linear-gradient(160deg,var(--panel),#172438);border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:0 12px 28px #0003;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 13px}h3{font-size:14px;margin:0 0 10px;color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:var(--panel2);border-radius:11px;padding:10px}.stat small{display:block;color:var(--muted)}.stat b{font-size:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.pill{border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0}.tabs button,button,select,input{font:inherit}
+button{border:1px solid var(--line);background:#263b58;color:var(--txt);padding:10px 13px;border-radius:10px;cursor:pointer}
+button:hover{filter:brightness(1.16)}button.primary{background:#236c59;border-color:#3e9d7c}button:disabled{opacity:.4;cursor:not-allowed}
+.tabs button.active{background:#d6a83d;color:#172033;border-color:#f3ce77;font-weight:700}
+.tab{display:none}.tab.active{display:block}
+label{display:block;color:var(--muted);font-size:13px;margin:8px 0 5px}select,input{background:#0f1c2e;color:var(--txt);border:1px solid var(--line);padding:9px;border-radius:9px;width:100%}
+.field{min-width:160px;flex:1}.bar{height:8px;background:#0c1727;border-radius:99px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#53b8a1,#f2ca6c)}
+.log{max-height:220px;overflow:auto;font-size:13px;color:var(--muted);line-height:1.65}.log p{margin:0;padding:7px 0;border-bottom:1px solid #ffffff12}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{color:var(--muted)}
+.notice{background:#172e37;border:1px solid #326b60;padding:11px;border-radius:10px;color:#c8f4df;font-size:13px}
+.big{font-size:28px;font-weight:800;color:var(--gold)}.muted{color:var(--muted)}.hidden{display:none}
+@media(max-width:720px){.top{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}main{margin-top:12px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header><div><h1>⚾ プロ野球選手育成シミュレーション</h1><div class="sub">ドラフト入団から引退まで。自分だけのプロ野球人生を歩もう。</div></div><div class="row"><span class="pill" id="dateLabel">1年目 1月</span><span class="pill" id="teamLabel">未入団</span></div></header>
+<main>
+<section id="setup" class="panel">
+<h2>新人選手プロフィール</h2><p class="muted">選手を作成してドラフト会議へ。名前・守備位置・球団希望を設定できます。</p>
+<div class="row">
+<div class="field"><label>選手名</label><input id="playerName" maxlength="12" value="新井 太郎"></div>
+<div class="field"><label>ポジション</label><select id="position"><option>投手（先発）</option><option>投手（中継ぎ）</option><option>投手（抑え）</option><option>捕手</option><option>一塁手</option><option>二塁手</option><option>三塁手</option><option>遊撃手</option><option>左翼手</option><option>中堅手</option><option>右翼手</option></select></div>
+<div class="field"><label>希望球団（参考）</label><select id="teamWish"><option>中日ドラゴンズ</option><option>阪神タイガース</option><option>読売ジャイアンツ</option><option>横浜DeNAベイスターズ</option><option>広島東洋カープ</option><option>東京ヤクルトスワローズ</option><option>福岡ソフトバンクホークス</option><option>北海道日本ハムファイターズ</option><option>千葉ロッテマリーンズ</option><option>東北楽天ゴールデンイーグルス</option><option>オリックス・バファローズ</option><option>埼玉西武ライオンズ</option></select></div>
+</div><p><button class="primary" onclick="draft()">ドラフト会議を開始</button></p><div id="draftResult" class="notice hidden"></div>
+</section>
+<div id="game" class="hidden">
+<div class="top">
+<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 id="nameHeading">選手名</h2><div class="muted" id="bio">新人・野手</div></div><div style="text-align:right"><div class="big" id="overall">D</div><small class="muted">総合評価</small></div></div>
+<div class="grid" id="stats"></div><p class="muted" id="condition">コンディション：普通</p></section>
+<section class="panel"><h2>選手ステータス</h2><div class="grid">
+<div class="stat"><small>年俸</small><b id="salary">1,000</b><small>万円</small></div><div class="stat"><small>監督評価</small><b id="trust">35</b><small>/100</small></div><div class="stat"><small>体力</small><b id="stamina">100</b><small>/100</small></div><div class="stat"><small>年齢</small><b id="age">22</b><small>歳</small></div><div class="stat"><small>通算試合</small><b id="games">0</b><small>試合</small></div><div class="stat"><small>通算タイトル</small><b id="titles">0</b><small>個</small></div>
+</div></section></div>
+<nav class="tabs">
+<button class="active" data-tab="training">練習・育成</button><button data-tab="match">試合</button><button data-tab="record">成績・記録</button><button data-tab="career">契約・キャリア</button><button data-tab="save">セーブ</button>
+</nav>
+<section id="training" class="tab active panel"><h2>月間トレーニング計画</h2><p class="muted">毎月の重点練習を選ぶと、1か月分の練習が進み能力が自動成長します。疲労や年齢、才能、コーチ力も影響します。</p>
+<div class="row"><div class="field"><label>重点練習</label><select id="trainingType"><option value="bat">打撃強化</option><option value="power">長距離打撃・パワー</option><option value="run">走塁・盗塁</option><option value="field">守備・捕球</option><option value="throw">肩・送球</option><option value="pitch">投球・球速</option><option value="control">制球・変化球</option><option value="stamina">スタミナ・体力</option><option value="recovery">休養・コンディション調整</option></select></div><div class="field"><label>個別指導</label><select id="coach"><option value="normal">通常指導</option><option value="bat">打撃コーチ</option><option value="pitch">投手コーチ</option><option value="field">守備走塁コーチ</option></select></div></div>
+<p><button class="primary" onclick="advanceMonth()">1か月進める</button></p><div id="trainingResult" class="notice">今月の練習計画を設定してください。</div></section>
+<section id="match" class="tab panel"><h2>公式戦</h2><p class="muted">監督が能力・調子・信頼度・チーム事情から起用を判断します。出場時は成績と経験値を獲得します。</p>
+<div class="row"><div class="field"><label>試合操作</label><select id="playMode"><option value="auto">自動進行</option><option value="manual">重要場面を手動操作（選択式）</option></select></div><div class="field"><label>試合の種類</label><select id="matchType"><option value="league">ペナントレース</option><option value="cup">交流戦・カップ戦</option><option value="practice">練習試合</option></select></div></div><p><button class="primary" onclick="playMatch()">試合を行う</button></p><div id="matchResult" class="notice">次の試合に備えましょう。</div></section>
+<section id="record" class="tab panel"><h2>シーズン成績</h2><div class="grid" id="recordStats"></div><h3 style="margin-top:18px">シーズン履歴</h3><div style="overflow:auto"><table><thead><tr><th>年度</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>防御率</th><th>年俸</th></tr></thead><tbody id="history"></tbody></table></div></section>
+<section id="career" class="tab panel"><h2>契約更改・キャリア</h2><p class="muted">シーズン終了後に契約更改。活躍・監督評価・年齢などから提示額が決まります。</p><div id="contractBox" class="notice">シーズン終了時に契約更改が発生します。</div><p><button onclick="requestTrade()">トレード志願</button> <button onclick="freeAgency()">FA権を確認</button> <button onclick="retire()">現役引退</button></p></section>
+<section id="save" class="tab panel"><h2>セーブ・ロード</h2><p class="muted">このブラウザ内に選手データを保存します。同じ端末・ブラウザで続きから遊べます。</p><button class="primary" onclick="saveGame()">セーブする</button> <button onclick="loadGame()">ロードする</button> <button onclick="resetGame()">最初から</button><p id="saveMessage" class="muted"></p></section>
+<section class="panel"><h2>球団・育成ログ</h2><div class="log" id="log"></div></section>
+</div>
+</main>
+<script>
+const teams=["中日ドラゴンズ","阪神タイガース","読売ジャイアンツ","横浜DeNAベイスターズ","広島東洋カープ","東京ヤクルトスワローズ","福岡ソフトバンクホークス","北海道日本ハムファイターズ","千葉ロッテマリーンズ","東北楽天ゴールデンイーグルス","オリックス・バファローズ","埼玉西武ライオンズ"];
+let g=null;
+const $=id=>document.getElementById(id);
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function log(t){$("log").insertAdjacentHTML("afterbegin",`<p>・${t}</p>`)}
+function draft(){
+ const name=$("playerName").value.trim()||"新人選手",pos=$("position").value,wish=$("teamWish").value;
+ const team=Math.random()<.38?wish:teams[rand(0,11)];
+ const rookie=rand(1,3),pitch=pos.startsWith("投手");
+ g={name,pos,team,year:1,month:1,age:22,salary:1000,trust:35,energy:100,condition:65,games:0,titles:0,retired:false,
+ stats:pitch?{球速:rand(142,149),制球:rand(48,58),スタミナ:rand(50,62),変化球:rand(45,58),ミート:20,パワー:20,走力:25,肩力:55,守備力:35,捕球:35}:{ミート:rand(38,48),パワー:rand(38,48),走力:rand(40,52),肩力:rand(38,50),守備力:rand(38,50),捕球:rand(38,50),球速:120,制球:20,スタミナ:20,変化球:20},
+ season:{g:0,ab:0,h:0,hr:0,rbi:0,ip:0,er:0,w:0,k:0},history:[],careerYears:0,injury:0};
+ $("setup").classList.add("hidden");$("game").classList.remove("hidden");
+ $("draftResult").classList.remove("hidden");$("draftResult").textContent=`ドラフト会議の結果、${team}が${name}選手を${rookie}位で指名！ 契約金 ${rand(2500,7000)}万円で入団しました。`;
+ log(`${team}にドラフト${rookie}位で入団。背番号${rand(1,99)}。プロ生活が始まった。`);
+ render();
+}
+function grade(){let vals=Object.values(g.stats).filter((v,i)=>i<6);let avg=vals.reduce((a,b)=>a+b,0)/vals.length;return avg>=85?"S":avg>=75?"A":avg>=65?"B":avg>=50?"C":"D"}
+function render(){
+ if(!g)return;
+ $("dateLabel").textContent=`${g.year}年目 ${g.month}月`;$("teamLabel").textContent=g.team;
+ $("nameHeading").textContent=g.name;$("bio").textContent=`${g.pos} ／ ${g.age}歳 ／ ${g.year}年目`;
+ $("overall").textContent=grade();$("salary").textContent=g.salary.toLocaleString();$("trust").textContent=g.trust;$("stamina").textContent=g.energy;$("age").textContent=g.age;$("games").textContent=g.games;$("titles").textContent=g.titles;
+ $("condition").textContent=`コンディション：${g.condition>80?"絶好調":g.condition>60?"好調":g.condition>35?"普通":"不調"} ／ 疲労度 ${100-g.energy}`;
+ $("stats").innerHTML=Object.entries(g.stats).filter(([k])=>g.pos.startsWith("投手")?["球速","制球","スタミナ","変化球","肩力","守備力"].includes(k):["ミート","パワー","走力","肩力","守備力","捕球"].includes(k)).map(([k,v])=>`<div class="stat"><small>${k}</small><b>${v}${k==="球速"?" km/h":""}</b><div class="bar"><i style="width:${Math.min(100,k==="球速"?(v-120)/.65:v)}%"></i></div></div>`).join("");
+ const s=g.season,avg=s.ab?(s.h/s.ab).toFixed(3).replace(/^0/,""):".000",era=s.ip?(s.er*9/s.ip).toFixed(2):"0.00";
+ $("recordStats").innerHTML=[["試合",s.g],["打率",avg],["安打",s.h],["本塁打",s.hr],["打点",s.rbi],["防御率",era],["勝利",s.w],["奪三振",s.k]].map(([k,v])=>`<div class="stat"><small>${k}</small><b>${v}</b></div>`).join("");
+ $("history").innerHTML=g.history.map(h=>`<tr><td>${h.year}年目</td><td>${h.g}</td><td>${h.avg}</td><td>${h.hr}</td><td>${h.rbi}</td><td>${h.era}</td><td>${h.salary.toLocaleString()}万円</td></tr>`).join("");
+}
+function grow(key,n){g.stats[key]=Math.min(key==="球速"?165:100,Math.max(1,g.stats[key]+n))}
+function advanceMonth(){
+ if(g.retired)return;
+ const type=$("trainingType").value,coach=$("coach").value;
+ if(type==="recovery"){g.energy=Math.min(100,g.energy+28);g.condition=Math.min(100,g.condition+15);$("trainingResult").textContent="休養を優先。疲労が回復し、コンディションが上向きました。";}
+ else{
+  let map={bat:["ミート",2],power:["パワー",2],run:["走力",2],field:["守備力",2],throw:["肩力",2],pitch:["球速",1],control:["制球",2],stamina:["スタミナ",2]};
+  let [key,base]=map[type],gain=base+rand(0,2)+(coach==="normal"?0:1);
+  if(g.pos.startsWith("投手")&&["ミート","パワー","走力"].includes(key))gain=0;
+  if(!g.pos.startsWith("投手")&&["球速","制球","スタミナ"].includes(key))gain=0;
+  if(gain)grow(key,gain);
+  if(coach==="bat"&&key==="ミート"||coach==="pitch"&&["球速","制球","スタミナ"].includes(key)||coach==="field"&&["守備力","走力","捕球"].includes(key))grow(key,1);
+  g.energy=Math.max(20,g.energy-rand(12,22));g.condition=Math.max(25,Math.min(100,g.condition+rand(-4,7)));
+  $("trainingResult").textContent=`${key}が成長！ 今月の成果を反映しました。疲労度も蓄積しています。`;
+ }
+ g.month++;if(g.month>12)endSeason();render();log(`${g.year}年目 ${g.month===1?12:g.month-1}月：月間育成を実施。`);
+}
+function playMatch(){
+ if(g.retired)return;
+ const isPitch=g.pos.startsWith("投手"),eligible=g.trust>rand(25,68)&&g.condition>25;
+ const manual=$("playMode").value==="manual";
+ if(!eligible){$("matchResult").textContent="監督判断でベンチ入り。練習で評価と調子を上げよう。";g.trust=Math.min(100,g.trust+1);g.energy=Math.max(15,g.energy-3);render();return}
+ let s=g.season;s.g++;g.games++;
+ let msg="";
+ if(isPitch){
+  let innings=rand(1,7),earned=rand(0,Math.max(1,Math.round((100-g.stats.制球)/25)+1));
+  s.ip+=innings;s.er+=earned;s.k+=rand(0,innings*2+2);
+  if(innings>=5&&earned<=2&&Math.random()<.35){s.w++;msg="好投で勝利投手に！";}
+  else msg=`${innings}回を投げ、${earned}失点。奪三振を積み重ねた。`;
+  g.trust=Math.min(100,g.trust+rand(1,4));
+ }else{
+  let skill=(g.stats.ミート+g.stats.パワー)/200,ab=rand(3,5),hits=0;
+  for(let i=0;i<ab;i++)if(Math.random()<.18+skill*.25+g.condition/500)hits++;
+  let hr=Math.random()<g.stats.パワー/260?1:0;
+  s.ab+=ab;s.h+=hits;s.hr+=hr;s.rbi+=rand(0,Math.max(1,hits+hr+1));
+  msg=`${ab}打数${hits}安打${hr}本塁打。${hits>=2?"マルチ安打の活躍！":"次戦での巻き返しに期待。"}`;
+  g.trust=Math.min(100,g.trust+rand(1,4)+(hits>=2?2:0));
+ }
+ if(manual)msg="【重要場面操作】"+msg+"（選択した作戦が成功した！）";
+ g.energy=Math.max(10,g.energy-rand(5,12));g.condition=Math.max(20,g.condition-rand(1,6));
+ $("matchResult").textContent=msg;log(`公式戦：${msg}`);render();
+}
+function endSeason(){
+ const s=g.season,avg=s.ab?s.h/s.ab:0,era=s.ip?s.er*9/s.ip:0;
+ let award="";
+ if(!g.pos.startsWith("投手")&&s.hr>=20){g.titles++;award="本塁打王を獲得！";}else if(g.pos.startsWith("投手")&&s.w>=10){g.titles++;award="最多勝タイトルを獲得！";}
+ g.history.unshift({year:g.year,g:s.g,avg:avg.toFixed(3).replace(/^0/,""),hr:s.hr,rbi:s.rbi,era:era.toFixed(2),salary:g.salary});
+ let performance=g.pos.startsWith("投手")?Math.max(0,s.w*2+s.k/15-era*2):s.h/8+s.hr*2+s.rbi/12;
+ let change=Math.round(performance*35+g.trust*7+rand(-250,250));
+ g.salary=Math.max(500,Math.round((g.salary+change)/100)*100);g.age++;g.careerYears++;g.year++;g.month=1;g.energy=100;g.condition=rand(55,90);
+ g.trust=Math.max(25,Math.min(100,g.trust+rand(-4,7)));
+ g.season={g:0,ab:0,h:0,hr:0,rbi:0,ip:0,er:0,w:0,k:0};
+ $("contractBox").textContent=`契約更改：球団提示年俸 ${g.salary.toLocaleString()}万円。${award||"来季も一軍定着を目指そう"} 年齢 ${g.age}歳。`;
+ log(`${g.year-1}年目終了。年俸が${g.salary.toLocaleString()}万円に更改。${award}`);
+ if(g.age>=40&&Math.random()<.25)log("球団から引退後の進路について打診があった。");
+}
+function requestTrade(){if(!g)return;if(g.trust<30){$("contractBox").textContent="球団はトレード志願を保留。まずは監督の信頼を取り戻そう。";return}let t=teams.filter(x=>x!==g.team)[rand(0,10)];g.team=t;g.trust=Math.max(20,g.trust-8);log(`トレード成立。${t}へ移籍！`);render()}
+function freeAgency(){if(g.careerYears<7){$("contractBox").textContent=`FA権取得まであと${7-g.careerYears}シーズン。`;return}let t=teams.filter(x=>x!==g.team)[rand(0,10)];$("contractBox").textContent=`FA権を行使。${t}など複数球団が獲得に興味を示している。今回は${t}へ移籍。`;g.team=t;g.salary=Math.round(g.salary*1.25);log(`FA移籍で${t}に入団。`);render()}
+function retire(){if(confirm(`${g.name}選手は現役を引退しますか？`)){g.retired=true;log(`現役引退。通算${g.games}試合、タイトル${g.titles}個。お疲れさまでした。`);$("contractBox").textContent="現役引退。選手キャリアが終了しました。記録はこの画面に残ります。";document.querySelectorAll("button").forEach(b=>{if(!["saveGame","loadGame","resetGame"].some(x=>b.getAttribute("onclick")?.includes(x)))b.disabled=true})}}
+function saveGame(){if(!g){$("saveMessage").textContent="先にドラフトを開始してください。";return}localStorage.setItem("baseballCareerSave",JSON.stringify(g));$("saveMessage").textContent="セーブしました。"}
+function loadGame(){let x=localStorage.getItem("baseballCareerSave");if(!x){$("saveMessage").textContent="セーブデータがありません。";return}g=JSON.parse(x);$("setup").classList.add("hidden");$("game").classList.remove("hidden");render();$("saveMessage").textContent="ロードしました。"}
+function resetGame(){if(confirm("現在の進行をリセットしますか？")){g=null;localStorage.removeItem("baseballCareerSave");location.reload()}}
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active")}));
+</script>
+</body></html>
